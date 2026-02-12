@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Cosmos For Thanh</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Arial', sans-serif; }
+        /* Layer giao diện */
+        #interface { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+        
+        /* Card lời chúc kiểu dễ thương */
+        #msg-card { 
+            position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%);
+            width: 80%; max-width: 500px; background: rgba(255, 192, 203, 0.2); 
+            backdrop-filter: blur(15px); border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 30px; padding: 25px; color: #fff; text-align: center;
+            display: none; pointer-events: auto; box-shadow: 0 0 40px rgba(255, 105, 180, 0.4);
+        }
+
+        #text-area { font-size: 1.3rem; line-height: 1.5; font-weight: bold; color: #ffebf0; min-height: 60px; }
+        
+        .heart { color: #ff4d6d; font-size: 20px; }
+        
+        #close-btn { 
+            margin-top: 15px; background: #ff4d6d; border: none; padding: 8px 25px;
+            color: white; border-radius: 50px; cursor: pointer; font-weight: bold;
+            transition: 0.3s;
+        }
+        #close-btn:hover { background: #ff85a1; transform: scale(1.1); }
+
+        #guide { position: fixed; top: 20px; width: 100%; text-align: center; color: rgba(255,255,255,0.4); font-size: 12px; letter-spacing: 2px; }
+    </style>
+</head>
+<body>
+
+<div id="interface">
+    <div id="msg-card">
+        <div class="heart">♥♥♥</div>
+        <div id="text-area"></div>
+        <button id="close-btn">Đóng lại nè</button>
+    </div>
+</div>
+<div id="guide">XOAY CHUỘT ĐỂ DI CHUYỂN • CLICK VÀO SAO ĐỂ XEM ĐIỀU ƯỚC</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+/** * HỆ THỐNG VŨ TRỤ DÀNH RIÊNG CHO CHỊ THANH 
+ * LOGIC XỬ LÝ: DI CHUYỂN 3D + TYPEWRITER EFFECT 
+ */
+
+let scene, camera, renderer, stars, coreGroup;
+let isTyping = false;
+
+const MESSAGES = [
+    "Chị Thanh là ngôi sao nhỏ đáng yêu nhất quả đất! 🌸",
+    "Gửi một cái ôm siêu to khổng lồ đến chị Thanh ❤️",
+    "Vũ trụ này có thể lạnh, nhưng nụ cười chị luôn ấm áp.",
+    "Chúc chị Thanh mỗi ngày đều gặp thật nhiều niềm vui nhé!",
+    "Chị Thanh xinh đẹp hơn cả dải ngân hà này cộng lại luôn.",
+    "Hôm nay chị Thanh đã vất vả rồi, nghỉ ngơi xíu đi nha~",
+    "Em sẽ hái sao để làm quà tặng chị Thanh được không nè? ✨"
+];
+
+function init() {
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+    camera.position.z = 200;
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.body.appendChild(renderer.domElement);
+
+    // 1. Tạo 30,000 ngôi sao nền lấp lánh
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = [];
+    for(let i=0; i<30000; i++) {
+        starPos.push((Math.random()-0.5)*2000, (Math.random()-0.5)*2000, (Math.random()-0.5)*2000);
+    }
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.7, transparent: true, opacity: 0.8 });
+    stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
+
+    // 2. Tạo cụm hành tinh trung tâm (Dễ thương hơn với màu hồng/tím)
+    coreGroup = new THREE.Group();
+    const colors = [0xffb7ff, 0x00f2ff, 0xffe4e1];
+    
+    for(let i=0; i<20; i++) {
+        const geo = new THREE.SphereGeometry(3, 32, 32);
+        const mat = new THREE.MeshBasicMaterial({ color: colors[i % 3] });
+        const sphere = new THREE.Mesh(geo, mat);
+        
+        // Vị trí ngẫu nhiên trong cụm trung tâm
+        sphere.position.set((Math.random()-0.5)*150, (Math.random()-0.5)*150, (Math.random()-0.5)*150);
+        sphere.userData = { msg: MESSAGES[i % MESSAGES.length] };
+        
+        // Hiệu ứng vòng tròn xung quanh sao (như hành tinh)
+        const ringGeo = new THREE.TorusGeometry(5, 0.1, 16, 100);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 });
+        const ring = new THREE.Line(ringGeo, ringMat);
+        ring.rotation.x = Math.random() * Math.PI;
+        sphere.add(ring);
+        
+        coreGroup.add(sphere);
+    }
+    scene.add(coreGroup);
+
+    animate();
+}
+
+// HIỆU ỨNG GÕ CHỮ DỄ THƯƠNG
+function typeWriter(text) {
+    if (isTyping) return;
+    isTyping = true;
+    const area = document.getElementById('text-area');
+    area.innerHTML = "";
+    let i = 0;
+    
+    function typing() {
+        if (i < text.length) {
+            area.innerHTML += text.charAt(i);
+            i++;
+            setTimeout(typing, 50); // Tốc độ gõ 50ms
+        } else {
+            isTyping = false;
+        }
+    }
+    typing();
+}
+
+// LOGIC DI CHUYỂN & CLICK
+let targetX = 0, targetY = 0;
+window.addEventListener('mousemove', (e) => {
+    targetX = (e.clientX - window.innerWidth / 2) * 0.05;
+    targetY = (e.clientY - window.innerHeight / 2) * 0.05;
+});
+
+window.addEventListener('mousedown', (e) => {
+    const mouse = new THREE.Vector2();
+    mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObjects(coreGroup.children);
+
+    if (intersects.length > 0) {
+        const card = document.getElementById('msg-card');
+        card.style.display = 'block';
+        typeWriter(intersects[0].object.userData.msg);
+    }
+});
+
+document.getElementById('close-btn').onclick = () => {
+    document.getElementById('msg-card').style.display = 'none';
+};
+
+function animate() {
+    requestAnimationFrame(animate);
+    const time = Date.now() * 0.001;
+
+    // Xoay dải ngân hà
+    stars.rotation.y += 0.0003;
+    coreGroup.rotation.y += 0.005;
+
+    // Hiệu ứng các sao "nhún nhảy"
+    coreGroup.children.forEach((s, i) => {
+        s.position.y += Math.sin(time + i) * 0.1;
+    });
+
+    // Camera di chuyển mượt mà theo chuột (Di chuyển không gian)
+    camera.position.x += (targetX - camera.position.x) * 0.05;
+    camera.position.y += (-targetY - camera.position.y) * 0.05;
+    camera.lookAt(0, 0, 0);
+
+    renderer.render(scene, camera);
+}
+
+// Khởi động
+init();
+
+window.onresize = () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+};
+</script>
+</body>
+</html>
